@@ -7,18 +7,18 @@ See LICENSE
 
 ### Requirements
 
-- python 2.7
+- python 3
 - pycrypto
 
 
 ### Installation
 
-`python setup.py install [--user]`
+`python3 setup.py install [--user]`
 
 
 ### Usage
 
-`python [-B] -m acp`
+`python3 [-B] -m acp`
 
     usage: __main__.py [-h] [-t address] [-p password] [--listprop]
                        [--helpprop property] [--getprop property]
