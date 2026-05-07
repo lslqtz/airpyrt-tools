@@ -35,11 +35,11 @@ _basebinary_keys = {
 def _derive_key(model):
 	if model not in _basebinary_keys:
 		return None
-	key = _basebinary_keys[model].decode("hex")
-	derived_key = ""
+	key = bytes.fromhex(_basebinary_keys[model])
+	derived_key = b""
 	for i in range(len(key)):
-		derived_key += chr(ord(key[i]) ^ (i + 0x19))
-	logging.debug("derived key {0}".format(derived_key.encode("hex")))
+		derived_key += bytes([key[i] ^ (i + 0x19)])
+	logging.debug("derived key {0}".format(derived_key.hex()))
 	return derived_key
 
 
@@ -47,7 +47,7 @@ class BasebinaryError(Exception):
 	pass
 
 class Basebinary(object):
-	_header_magic = "APPLE-FIRMWARE\x00"
+	_header_magic = b"APPLE-FIRMWARE\x00"
 	#XXX: do we need to fix shitty Python struct member signdness things here too?
 	_header_format = struct.Struct(">15sB2I4BI")
 	
@@ -105,12 +105,12 @@ class Basebinary(object):
 	
 	@classmethod
 	def decrypt(cls, data, model, byte_0x0F):
-		iv = cls._header_magic+chr(byte_0x0F)
+		iv = cls._header_magic+bytes([byte_0x0F])
 		key = _derive_key(model)
 		if key is None:
 			raise BasebinaryError("key missing for model {0}".format(model))
 		
-		decrypted_data = ""
+		decrypted_data = b""
 		remaining_length = len(data)
 		chunk_length = 0x8000
 		while remaining_length:
@@ -127,7 +127,7 @@ class Basebinary(object):
 	@classmethod
 	def decrypt_chunk(cls, encrypted_data, key, iv):
 		cipher = AES.new(key, AES.MODE_CBC, iv)
-		decrypted_data = ""
+		decrypted_data = b""
 		bytes_left = len(encrypted_data)
 		while bytes_left:
 			#logging.debug("bytes left: {0:#x}".format(bytes_left))
@@ -154,7 +154,7 @@ class Basebinary(object):
 	@classmethod
 	def extract(cls, data):
 		#TODO: proper gzip header validation?
-		gzip_offset = data.index("\x1f\x8b\x08")
+		gzip_offset = data.index(b"\x1f\x8b\x08")
 		gzdata = data[gzip_offset:]
 		
 		return zlib.decompress(gzdata, 16+zlib.MAX_WBITS)

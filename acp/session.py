@@ -58,7 +58,7 @@ class _ACPSession(object):
 			recvd_chunks.append(data)
 			recvd_size += len(data)
 		
-		return "".join(recvd_chunks)
+		return b"".join(recvd_chunks)
 	
 	def _recv_size_timeout(self, size, timeout):
 		#XXX: blargh
@@ -89,15 +89,15 @@ class _ACPSession(object):
 		
 		#XXX: should non-blocking just be the default?
 		self.sock.setblocking(1)
-		return "".join(recvd_chunks)
+		return b"".join(recvd_chunks)
 	
 
 	def recv(self, size, timeout=0):
 		if not self.sock:
 			#XXX: do nothing? throw an exception?
-			return ""
+			return b""
 		
-		data = ""
+		data = b""
 		if timeout:
 			data = self._recv_size_timeout(size, timeout)
 		else:

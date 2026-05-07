@@ -43,7 +43,7 @@ class ACPClient(object):
 	
 	def get_properties(self, prop_names=[]):
 		# request property by sending name and "null" value
-		payload = ""
+		payload = b""
 		for name in prop_names:
 			payload += ACPProperty.compose_raw_element(0, ACPProperty(name))
 		
@@ -54,7 +54,7 @@ class ACPClient(object):
 		reply_header = ACPMessage.parse_raw(raw_reply)
 		
 		if reply_header.error_code != 0:
-			print "get_properties error code: {0:#x}".format(reply_header.error_code)
+			print("get_properties error code: {0:#x}".format(reply_header.error_code))
 			#XXX: blah, what to do...
 			return []
 		
@@ -62,16 +62,18 @@ class ACPClient(object):
 		while True:
 			prop_header = self.recv_property_element_header()
 			name, flags, size = ACPProperty.parse_raw_element_header(prop_header)
-			logging.debug("name  ".format(name))
-			logging.debug("flags ".format(flags))
-			logging.debug("size  ".format(size))
+			if isinstance(name, bytes):
+				name = name.decode("ascii", "replace")
+			logging.debug("name  {0}".format(name))
+			logging.debug("flags {0}".format(flags))
+			logging.debug("size  {0}".format(size))
 			
 			prop_data = self.recv(size)
 			logging.debug("prop_data {0!r}".format(prop_data))
 			
 			if flags & 1:
 				(error_code, ) = struct.unpack(">I", prop_data)
-				print "error requesting value for property \"{0}\": {1:#x}".format(name, error_code)
+				print("error requesting value for property \"{0}\": {1:#x}".format(name, error_code))
 				continue
 			
 			prop = ACPProperty(name, prop_data)
@@ -89,8 +91,8 @@ class ACPClient(object):
 	
 	
 	def set_properties(self, props_dict={}):
-		payload = ""
-		for name, prop in props_dict.iteritems():
+		payload = b""
+		for name, prop in props_dict.items():
 			logging.debug("prop: {0!r}".format(prop))
 			payload += ACPProperty.compose_raw_element(0, prop)
 		request = ACPMessage.compose_setprop_command(0, self.password, payload)
@@ -100,12 +102,14 @@ class ACPClient(object):
 		reply_header = ACPMessage.parse_raw(raw_reply)
 		
 		if reply_header.error_code != 0:
-			print "set_properties error code: {0:#x}".format(reply_header.error_code)
+			print("set_properties error code: {0:#x}".format(reply_header.error_code))
 			#XXX: blah, what to do...
 			return
 		
 		prop_header = self.recv_property_element_header()
 		name, flags, size = ACPProperty.parse_raw_element_header(prop_header)
+		if isinstance(name, bytes):
+			name = name.decode("ascii", "replace")
 		logging.debug("name  {0!r}".format(name))
 		logging.debug("flags {0!r}".format(flags))
 		logging.debug("size  {0!r}".format(size))
@@ -115,7 +119,7 @@ class ACPClient(object):
 		
 		if flags & 1:
 			(error_code, ) = struct.unpack(">I", prop_data)
-			print "error setting value for property \"{0}\": {1:#x}".format(name, error_code)
+			print("error setting value for property \"{0}\": {1:#x}".format(name, error_code))
 			return
 			
 		prop = ACPProperty(name, prop_data)
@@ -176,13 +180,13 @@ class ACPClient(object):
 		salt = params1[u"salt"]
 		server_pkey = params1[u"publicKey"]
 		
-		nhex = n.encode("hex")
-		ghex = g.encode("hex")
+		nhex = n.hex()
+		ghex = g.hex()
 		
 		logging.debug("nhex: {0}".format(nhex))
 		logging.debug("ghex: {0}".format(ghex))
-		logging.debug("salt: {0}".format(salt.encode("hex")))
-		logging.debug("server_pkey: {0}".format(server_pkey.encode("hex")))
+		logging.debug("salt: {0}".format(salt.hex()))
+		logging.debug("server_pkey: {0}".format(server_pkey.hex()))
 		
 		# create SRP context
 		asrp = AppleSRP.SRP_new(AppleSRP.SRP6a_client_method())

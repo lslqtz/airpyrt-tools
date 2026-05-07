@@ -573,8 +573,15 @@ class ACPProperty(object):
 	
 	
 	def __init__(self, name=None, value=None):
+		if isinstance(name, bytes):
+			try:
+				name = name.decode("ascii")
+			except UnicodeDecodeError:
+				pass
+
 		# handle "null" property packed name and value first
-		if name == "\x00\x00\x00\x00" and value == "\x00\x00\x00\x00":
+		if (name == "\x00\x00\x00\x00" or name == b"\x00\x00\x00\x00") and \
+		   (value == "\x00\x00\x00\x00" or value == b"\x00\x00\x00\x00"):
 			name = None
 			value = None
 		
@@ -604,9 +611,9 @@ class ACPProperty(object):
 		self.value = value
 	
 	def _init_dec(self, value):
-		if   type(value) == int:
+		if   isinstance(value, int):
 			return value
-		elif type(value) == str:
+		elif isinstance(value, bytes):
 			try:
 				return struct.unpack("!I", value)[0]
 			except:
@@ -615,9 +622,9 @@ class ACPProperty(object):
 			raise ACPPropertyInitValueError("invalid built-in type")
 	
 	def _init_hex(self, value):
-		if   type(value) == int:
+		if   isinstance(value, int):
 			return value
-		elif type(value) == str:
+		elif isinstance(value, bytes):
 			try:
 				return struct.unpack("!I", value)[0]
 			except:
@@ -626,16 +633,18 @@ class ACPProperty(object):
 			raise ACPPropertyInitValueError("invalid built-in type")
 	
 	def _init_mac(self, value):
-		if type(value) == str:
+		if isinstance(value, (str, bytes)):
 			# first, try as packed binary value
 			if len(value) == 6:
 				return value
 			# second, attempt to unpack colon delimited value
+			if isinstance(value, bytes):
+				value = value.decode("ascii")
 			mac_bytes = value.split(":")
 			if len(mac_bytes) == 6:
 				try:
-					return "".join(mac_bytes).decode("hex")
-				except TypeError:
+					return bytes.fromhex("".join(mac_bytes))
+				except ValueError:
 					raise ACPPropertyInitValueError("non-hex digit in value")
 			# fallthrough
 			raise ACPPropertyInitValueError("invalid value")
@@ -643,25 +652,25 @@ class ACPProperty(object):
 			raise ACPPropertyInitValueError("invalid built-in type")
 	
 	def _init_bin(self, value):
-		if type(value) == str:
+		if isinstance(value, (str, bytes)):
 			return value
 		else:
 			raise ACPPropertyInitValueError("invalid built-in type")
 	
 	def _init_cfb(self, value):
-		if type(value) == str:
+		if isinstance(value, (str, bytes)):
 			return value
 		else:
 			raise ACPPropertyInitValueError("invalid built-in type")
 	
 	def _init_log(self, value):
-		if type(value) == str:
+		if isinstance(value, (str, bytes)):
 			return value
 		else:
 			raise ACPPropertyInitValueError("invalid built-in type")
 	
 	def _init_str(self, value):
-		if type(value) == str:
+		if isinstance(value, (str, bytes)):
 			return value
 		else:
 			raise ACPPropertyInitValueError("invalid built-in type")
@@ -692,17 +701,19 @@ class ACPProperty(object):
 	def _format_mac(self, value):
 		mac_bytes = []
 		for i in range(6):
-			mac_bytes.append(value[i].encode("hex"))
+			mac_bytes.append("{:02x}".format(value[i]))
 		return "{0}:{1}:{2}:{3}:{4}:{5}".format(*mac_bytes)
 	
 	def _format_bin(self, value):
-		return value.encode("hex")
+		return value.hex()
 	
 	def _format_cfb(self, value):
 		return pprint.pformat(CFLBinaryPListParser.parse(value))
 	
 	def _format_log(self, value):
 		s = ""
+		if isinstance(value, bytes):
+			value = value.decode("utf-8", "replace")
 		for line in value.strip("\x00").split("\x00"):
 			s += "{0}\n".format(line)
 		return s
@@ -753,13 +764,17 @@ class ACPProperty(object):
 	def compose_raw_element(cls, flags, property):
 		#TODO: handle flags!???
 		#XXX: handles "null" name or value first, but this is currently garbage
-		name = property.name if property.name is not None else "\x00\x00\x00\x00"
-		value = property.value if property.value is not None else "\x00\x00\x00\x00"
-		if   type(value) == int:
+		name = property.name if property.name is not None else b"\x00\x00\x00\x00"
+		if isinstance(name, str):
+			name = name.encode("ascii")
+		value = property.value if property.value is not None else b"\x00\x00\x00\x00"
+		if   isinstance(value, int):
 			st = struct.Struct(">I")
 			#XXX: this could throw an exception, we need to range check int/hex values to ensure they pack into 32 bits still
 			return cls.compose_raw_element_header(name, flags, st.size) + st.pack(value)
-		elif type(value) == str:
+		elif isinstance(value, (str, bytes)):
+			if isinstance(value, str):
+				value = value.encode("utf-8")
 			return cls.compose_raw_element_header(name, flags, len(value)) + value
 		else:
 			raise ACPPropertyError("unhandled property type for raw element composition")

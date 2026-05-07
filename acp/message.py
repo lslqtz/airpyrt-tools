@@ -24,10 +24,10 @@ def _generate_acp_header_key(password):
 	pw_key = generate_acp_keystream(pw_len)
 	
 	# pad with NULLs
-	pw_buf = password[:pw_len].ljust(pw_len, "\x00")
-	enc_pw_buf = ""
+	pw_buf = password[:pw_len].encode("ascii").ljust(pw_len, b"\x00")
+	enc_pw_buf = b""
 	for i in range(pw_len):
-		enc_pw_buf += chr(ord(pw_key[i]) ^ ord(pw_buf[i]))	
+		enc_pw_buf += bytes([pw_key[i] ^ pw_buf[i]])	
 	
 	return enc_pw_buf
 
@@ -37,8 +37,8 @@ class ACPMessage(object):
 	
 	#XXX: struct is stupid about unpacking unsigned ints > 0x7fffffff, so treat everything as signed and
 	#     "cast" where necessary. Should we switch to using ctypes?
-	_header_format = struct.Struct("!4s8i12x32s48x")
-	_header_magic  = "acpp"
+	_header_format = struct.Struct("!4s8I12x32s48x")
+	_header_magic  = b"acpp"
 	
 	header_size = _header_format.size
 	
@@ -53,8 +53,8 @@ class ACPMessage(object):
 		# body is not specified, this is a stream header
 		if body == None:
 			# the body size is already specified, don't override it
-			self.body_size = body_size if body_size != None else -1
-			self.body_checksum = 1 # equivalent to zlib.adler32("")
+			self.body_size = body_size if body_size != None else 0xffffffff
+			self.body_checksum = 1 # equivalent to zlib.adler32(b"")
 		else:
 			# the body size is already specified, don't override it
 			self.body_size = body_size if body_size != None else len(body)
@@ -108,7 +108,7 @@ class ACPMessage(object):
 		if header_checksum != zlib.adler32(tmphdr):
 			raise ACPMessageError("header checksum does not match")
 		
-		if body_data and body_size == -1:
+		if body_data and body_size == 0xffffffff:
 			raise ACPMessageError("cannot handle stream header with data attached")
 		
 		if body_data and body_size != len(body_data):

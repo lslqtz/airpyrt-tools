@@ -2,11 +2,10 @@ import logging
 import struct
 from collections import OrderedDict
 from math  import log
-from types import *
 
 
-_header_magic = "CFB0"
-_footer_magic = "END!"
+_header_magic = b"CFB0"
+_footer_magic = b"END!"
 _header_size = len(_header_magic)
 _footer_size = len(_footer_magic)
 
@@ -44,22 +43,22 @@ class CFLBinaryPListComposer(object):
 		Raises:
 			CFLBinaryPListComposeError
 		"""
-		data = ""
+		data = b""
 		
 		object_type = type(obj)
 		
-		if	 object_type == NoneType:
-			data += "\x00"
+		if	 obj is None:
+			data += b"\x00"
 		
-		elif object_type == BooleanType:
+		elif object_type == bool:
 			if not obj:
-				data += "\x08"
+				data += b"\x08"
 			else:
-				data += "\x09"
+				data += b"\x09"
 		
-		elif object_type == IntType:
+		elif object_type == int:
 			object_marker = 0x10
-			buf = ""
+			buf = b""
 			#XXX: need to actually catch unsupported packed sizes
 			for fmt in [">B", ">H", ">I", ">Q"]:
 				try:
@@ -72,12 +71,12 @@ class CFLBinaryPListComposer(object):
 			
 			object_marker += int(log(len(buf), 2))
 			
-			data += chr(object_marker)
+			data += bytes([object_marker])
 			data += buf
 		
-		elif object_type == FloatType:
+		elif object_type == float:
 			object_marker = 0x20
-			buf = ""
+			buf = b""
 			#XXX: need to actually catch unsupported packed sizes
 			for fmt in ["!f", "!d"]:
 				try:
@@ -90,40 +89,40 @@ class CFLBinaryPListComposer(object):
 			
 			object_marker += int(log(len(buf), 2))
 			
-			data += chr(object_marker)
+			data += bytes([object_marker])
 			data += buf
 		
 		#XXX: DateType?
 		
-		elif object_type == StringType:
+		elif object_type == bytes:
 			object_marker = 0x40
 			data_len = len(obj)
 			if data_len < 0xF:
 				object_marker += data_len
-				data += chr(object_marker)
+				data += bytes([object_marker])
 			else:
 				object_marker += 0xF
-				data += chr(object_marker)
+				data += bytes([object_marker])
 				data += cls._pack_object(data_len)
 			data += obj
 		
-		elif object_type == UnicodeType:
-			data += "\x70"
+		elif object_type == str:
+			data += b"\x70"
 			data += obj.encode("utf-8")
-			data += "\x00"
+			data += b"\x00"
 		
-		elif object_type == ListType:
-			data += "\xA0"
+		elif object_type == list:
+			data += b"\xA0"
 			for element in obj:
 				data += cls._pack_object(element)
-			data += "\x00"
+			data += b"\x00"
 		
-		elif object_type in [DictType, OrderedDict]:
-			data += "\xD0"
-			for k, v in obj.iteritems():
+		elif object_type in [dict, OrderedDict]:
+			data += b"\xD0"
+			for k, v in obj.items():
 				data += cls._pack_object(k)
 				data += cls._pack_object(v)
-			data += "\x00"
+			data += b"\x00"
 		
 		else:
 			raise CFLBinaryPListComposeError("unsupported Python built-in type: {0}".format(type(obj)))
@@ -296,10 +295,10 @@ class CFLBinaryPListParser(object):
 			raise CFLBinaryPListParseError("Unicode string support not implemented")
 		
 		elif object_type == 0x70:     # string, UTF8, NULL terminated
-			raw = ""
+			raw = b""
 			while True:
 				byte, data = _lslice(data, 1)
-				if byte == "\x00":
+				if byte == b"\x00":
 					break
 				raw += byte
 			#XXX: what exceptions could we get here?
